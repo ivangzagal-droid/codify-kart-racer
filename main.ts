@@ -16,6 +16,23 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Preflight (revision session, 22 Dec 2026): fail with a plain message before
+// copying anything when the entry tree is incomplete, instead of a raw
+// ENOENT from deep inside cpSync.
+for (const required of ['game/index.html', 'vendor/makefun-game.ts']) {
+  if (!existsSync(join(here, required))) {
+    console.error(`main.ts: missing ${required} beside main.ts; entry tree is incomplete`);
+    process.exit(1);
+  }
+}
+const shotCount = existsSync(join(here, 'screenshots'))
+  ? readdirSync(join(here, 'screenshots')).filter((n) => !n.startsWith('.')).length
+  : 0;
+if (shotCount < 3 || shotCount > 4) {
+  console.error(`main.ts: screenshots/ holds ${shotCount} files; the bounty wants 3 or 4`);
+  process.exit(1);
+}
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
@@ -33,10 +50,9 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
-  writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
-  );
+  const dossier = buildDossier(out, caps);
+  writeFileSync(join(out, 'dossier.json'), dossier);
+  console.log(`main.ts: dossier.json written (${Buffer.byteLength(dossier)} bytes, ${shotCount} screenshots)`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The

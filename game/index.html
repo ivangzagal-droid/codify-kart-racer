@@ -87,7 +87,7 @@ function reset(toGrid){
   }));
   makeItems(); raceTime=0; finishOrder=[];
   state = toGrid ? 'countdown' : 'title';
-  countdown = 3.999; message='';
+  countdown = 3.999; message=''; paused = false;
 }
 
 /* ---------- Simulation ---------- */
@@ -102,7 +102,9 @@ function useItem(k){
   }
   k.item = null;
 }
+let paused = false;
 function step(dt){
+  if(paused) return;
   if(state==='countdown'){
     countdown -= dt;
     if(countdown<=0){ state='racing'; message='GO!'; setTimeout(()=>{if(message==='GO!')message='';},900); }
@@ -368,7 +370,11 @@ addEventListener('keydown', e=>{
   keys[e.code]=true;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   if(e.code==='Enter' && state==='title') reset(true);
-  if(e.code==='KeyR' && state!=='title') reset(true);
+  if(e.code==='KeyR' && state!=='title'){ paused=false; reset(true); }
+  if(e.code==='KeyP' && (state==='racing'||state==='countdown')){
+    paused = !paused;
+    message = paused ? 'Paused — press P to resume' : '';
+  }
 });
 addEventListener('keyup', e=>{ keys[e.code]=false; });
 canvas.addEventListener('mousedown', e=>{
